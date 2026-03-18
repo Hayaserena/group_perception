@@ -1,0 +1,1688 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8" />
+  <title>Group Trait Ratings</title>
+
+  <link href="https://unpkg.com/jspsych@8.2.2/css/jspsych.css" rel="stylesheet" />
+  <script src="https://unpkg.com/jspsych@8.2.2"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-html-button-response@2.1.0"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@2.1.0"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-survey-likert@2.1.0"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-call-function@2.1.0"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-fullscreen@2.1.0"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-survey-multi-choice@2.1.0"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-survey-text@2.1.0"></script>
+
+  <style>
+    .main-text {
+      max-width: 900px;
+      margin: 0 auto;
+      font-size: 20px;
+      text-align: left;
+    }
+
+    .jspsych-survey-likert-statement {
+      margin-bottom: 10px;
+    }
+    .jspsych-content span[class*="required"],
+    .jspsych-content .required {
+      display: none !important;
+    }
+
+    .main-text h2.group-title {
+      text-align: center;
+    }
+
+    html, body, .jspsych-display-element {
+      font-family: Arial, Helvetica, sans-serif;
+      line-height: 1.4;
+      color: #222;
+      margin: 0;
+      padding: 0;
+      background: #fff;
+    }
+
+    .main-text h2 {
+      color:black;
+      font-size: 16pt;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .main-text p {
+      margin: 0 0 22px 0;
+      line-height: 1.6;
+    }
+
+    .main-text ul {
+      list-style-type: disc;
+      margin: 0 0 14px 20px;
+      padding: 0;
+    }
+
+    .consent-container {
+      max-width: 900px;
+      margin: 2rem auto;
+      padding: 0 20px;
+      text-align: left;
+    }
+
+    .consent-container h1 {
+      font-size: 16pt;
+      margin: 2rem auto;
+      text-align: center;
+    }
+
+    .checkbox-list {
+      list-style: none;
+      padding-left: 0;
+      margin: 0.75rem 0 1rem;
+    }
+    .checkbox-list li {
+      margin: 0.4rem 0;
+    }
+
+    .footer-note {
+      font-size: 10pt;
+      color: #555;
+      margin-top: 1rem;
+    }
+
+    .consent-error {
+      color: #b00020;
+      display: none;
+      margin-top: 0.75rem;
+      font-weight: bold;
+    }
+
+    .light-keys kbd {
+      padding: 4px 8px;
+      border: 1px solid #999;
+      border-radius: 4px;
+      background: #f5f5f5;
+    }
+
+    .screen-wrap {
+      box-sizing: border-box;
+      max-width: 900px;
+      margin: 2rem auto;
+      padding: 0 20px 24px;
+      text-align: left;
+      font-size: 20px;
+    }
+
+    .screen-wrap.compact-top {
+      padding-top: 0;
+    }
+
+    .screen-wrap p {
+      margin: 0 0 22px 0;
+      line-height: 1.6;
+    }
+
+    .screen-wrap h2 {
+      color:black;
+      font-size: 16pt;
+      margin-bottom: 20px;
+      text-align: center;
+    }
+
+    .screen-wrap ul {
+      list-style-type: disc;
+      margin: 0 0 14px 20px;
+      padding: 0;
+    }
+
+    .screen-wrap.attention-preamble {
+      margin-top: 2rem;
+      margin-bottom: 0.5rem;
+      padding-bottom: 0;
+    }
+
+    .screen-wrap.attention-prompt {
+      margin-top: 0;
+      padding-top: 0;
+      padding-bottom: 12px;
+    }
+
+    .screen-wrap.attention-preamble p:last-child,
+    .screen-wrap.attention-prompt p:first-child {
+      margin-bottom: 0;
+    }
+
+    html, body {
+      overflow-y: auto;
+    }
+
+    .jspsych-display-element {
+      overflow-y: auto;
+    }
+
+    .jspsych-content {
+      box-sizing: border-box;
+      padding-top: 0;
+      
+  }
+  
+  </style>
+</head>
+
+<body></body>
+
+<script type="module">
+  // -------------------------------
+  // FIREBASE (REALTIME DATABASE) SETUP
+  // -------------------------------
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-app.js";
+  import { getDatabase, ref, set, serverTimestamp } from "https://www.gstatic.com/firebasejs/12.10.0/firebase-database.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDttr9h5SzS1eVOqyyK0C-hI---iEVLFXo",
+    authDomain: "trait-collections.firebaseapp.com",
+    databaseURL: "https://trait-collections-default-rtdb.europe-west1.firebasedatabase.app",
+    projectId: "trait-collections",
+    storageBucket: "trait-collections.firebasestorage.app",
+    messagingSenderId: "198236008418",
+    appId: "1:198236008418:web:375b9864b850b2a09693bb"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db = getDatabase(app);
+
+  // one record per participant
+  const sessionId = (crypto?.randomUUID?.() ?? String(Math.random()).slice(2));
+  let hasSavedToRTDB = false;
+
+  async function saveResultsToRealtimeDatabase(jsPsychInstance) {
+    const data = jsPsychInstance.data.get();
+
+    const payload = {
+      sessionId,
+      savedAt: serverTimestamp(),
+      completed: true,
+      dataJson: data.json(),
+      dataCsv: data.csv()
+    };
+
+    await set(ref(db, `participants/${sessionId}`), payload);
+    hasSavedToRTDB = true;
+  }
+
+  // -------------------------------
+  // INIT jsPsych
+  // -------------------------------
+  const jsPsych = initJsPsych({
+    override_safe_mode: true
+  });
+
+  // -------------------------------
+  // NUMPAD/KEYBOARD SHORTCUTS (FIXED)
+  // -------------------------------
+  let likertKeysHandler = null;
+
+  function ensureJsPsychFocus() {
+    const display = document.querySelector(".jspsych-display-element");
+    const content = document.querySelector(".jspsych-content");
+
+    if (display) {
+      display.setAttribute("tabindex", "-1");
+      display.focus({ preventScroll: true });
+    } else if (content) {
+      content.setAttribute("tabindex", "-1");
+      content.focus({ preventScroll: true });
+    } else {
+      document.body.setAttribute("tabindex", "-1");
+      document.body.focus({ preventScroll: true });
+    }
+  }
+
+  function enableLikertNumpadShortcuts() {
+    disableLikertNumpadShortcuts();
+    ensureJsPsychFocus();
+
+    const isLikertPage = () => !!document.querySelector(".jspsych-survey-likert-statement");
+
+    const getQuestionCount = () => {
+      const radios = Array.from(document.querySelectorAll('input[type="radio"][name^="Q"]'));
+      const idxs = radios
+        .map(r => Number(String(r.name).replace("Q", "")))
+        .filter(n => Number.isFinite(n));
+      return idxs.length ? (Math.max(...idxs) + 1) : 0;
+    };
+
+    const firstUnansweredIndex = () => {
+      const nQ = getQuestionCount();
+      for (let i = 0; i < nQ; i++) {
+        if (!document.querySelector(`input[type="radio"][name="Q${i}"]:checked`)) return i;
+      }
+      return null;
+    };
+
+    const isComplete = () => firstUnansweredIndex() === null;
+
+    const selectValue = (qIndex, human1to7) => {
+      const raw = human1to7 - 1;
+      const radio = document.querySelector(
+        `input[type="radio"][name="Q${qIndex}"][value="${raw}"]`
+      );
+      if (radio) {
+        radio.checked = true;
+        radio.dispatchEvent(new Event("change", { bubbles: true }));
+        try { radio.blur(); } catch (e) {}
+        setTimeout(() => ensureJsPsychFocus(), 0);
+      }
+    };
+
+    likertKeysHandler = (e) => {
+      if (!isLikertPage()) return;
+
+      const target = e.target;
+      const tag = target?.tagName?.toLowerCase?.() ?? "";
+
+      if (tag === "textarea" || tag === "select") return;
+
+      if (tag === "input") {
+        const type = (target.getAttribute("type") || "").toLowerCase();
+        const isRadio = type === "radio";
+        const isTextLike = ["text", "email", "number", "search", "tel", "url", "password"].includes(type);
+        if (isTextLike) return;
+        if (!isRadio) return;
+      }
+
+      const code = e.code;
+      const key = e.key;
+
+      let v = null;
+      if (/^[1-7]$/.test(key)) v = Number(key);
+      else if (/^Digit[1-7]$/.test(code)) v = Number(code.slice(-1));
+      else if (/^Numpad[1-7]$/.test(code)) v = Number(code.slice(-1));
+
+      if (v !== null) {
+        const q = firstUnansweredIndex();
+        if (q !== null) {
+          e.preventDefault();
+          e.stopPropagation();
+          selectValue(q, v);
+        }
+        return;
+      }
+
+      if (key === "Enter" || code === "Enter" || code === "NumpadEnter") {
+        if (isComplete()) {
+          const btn = document.querySelector("button.jspsych-btn");
+          if (btn) {
+            e.preventDefault();
+            e.stopPropagation();
+            btn.click();
+            setTimeout(() => ensureJsPsychFocus(), 0);
+          }
+        }
+      }
+    };
+
+    document.addEventListener("keydown", likertKeysHandler, true);
+  }
+
+  function disableLikertNumpadShortcuts() {
+    if (likertKeysHandler) {
+      document.removeEventListener("keydown", likertKeysHandler, true);
+      likertKeysHandler = null;
+    }
+  }
+
+  // -------------------------------
+  // GLOBAL VARIABLE
+  // -------------------------------
+  let SRSI = null;
+
+  // -------------------------------
+  // INFORMED CONSENT
+  // -------------------------------
+  function consentHTML() {
+    return `
+      <div class="consent-container">
+        <h1>Certificate of Informed Consent</h1>
+
+        <b>Overview and Procedures:</b><br />
+        During the study, you will be asked to emit judgments on several social groups. Please only participate if you have no problem with providing such information.<br />
+        You are expected to pay close attention throughout the experiment and to work as instructed. When your opinion is asked, you are expected to answer truthfully and based on what you yourself think.<br /><br />
+
+        <strong>Risk and Benefits.</strong><br />
+        This study involves no more risk to your physical or psychological health beyond those encountered in the normal course of everyday life.<br /><br />
+
+        <strong>Confidentiality.</strong><br />
+        Any information obtained in this study will be kept strictly confidential and used solely for research purposes. We do not ask any identifying information and responses will be kept completely anonymous. Your anonymized data may be posted to a public repository for other researchers to make use of (e.g., to replicate the results of this experiment).<br /><br />
+
+        <strong>Payment policy.</strong><br />
+        If you complete the full study, you will receive full payment for your participation. If you decide to withdraw from the study before you have completed it (regardless of the reason why) you are entitled to a payment proportionate to the time you actually spent on the study (taking into account the hourly rate). Instructions on how you can receive this partial reward will be available throughout the study.<br /><br />
+
+        <strong>Results.</strong><br />
+        After this study has ended and the data have been processed, it is possible to receive a summary of the research results. If you want to do so, please contact the researcher via the ‘Contact researcher’ button on the Prolific experiment page (please note that it might take a few weeks before a study is completely finished and the data fully processed).<br /><br />
+
+        <strong>Your Rights.</strong><br />
+        Your decision to participate in this research is voluntary. You can withdraw from the study at any time without penalty. You do not have to answer any questions you do not want to.<br /><br />
+
+        <strong>Contact Information.</strong><br />
+        If you have any questions or issues with this study, please use the ‘Contact researcher’ button on the Prolific experiment page (please mention the study name). The researcher will respond as quickly as possible.<br />
+
+        <p><strong>Please select each of the boxes below if you agree:</strong></p>
+        <ul class="checkbox-list">
+          <li><label><input type="checkbox" id="c1" /> I have received information about the tasks and questions I will be asked during this research.</label></li>
+          <li><label><input type="checkbox" id="c2" /> My participation in this scientific research is completely voluntary.</label></li>
+          <li><label><input type="checkbox" id="c3" /> I grant permission to the researcher to store, analyze, and report my results in an anonymous way.</label></li>
+          <li><label><input type="checkbox" id="c4" /> I know that I can end my participation at each moment without having to give a justification.</label></li>
+          <li><label><input type="checkbox" id="c5" /> I know that not participating or ending my participation has no negative consequences for me.</label></li>
+          <li><label><input type="checkbox" id="c6" /> I know that I can receive a summary of the results of the research on demand.</label></li>
+        </ul>
+
+        <p><strong>You must be 18 years of age or older to participate in this research study.</strong></p>
+        <label><input type="checkbox" id="age18" /> I confirm that I am 18 years of age or older.</label>
+
+        <p class="footer-note">Please click the button below to proceed. Close this window if you do not want to participate.</p>
+
+        <p class="consent-error" id="consent-error">Please tick all box.</p>
+      </div>
+    `;
+  }
+
+  let consentChecks = {
+    age_confirmed: false,
+    check_c1: false,
+    check_c2: false,
+    check_c3: false,
+    check_c4: false,
+    check_c5: false,
+    check_c6: false
+  };
+
+  const consent = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: consentHTML(),
+    choices: ["Start experiment"],
+    on_load: () => {
+      const ids = ["c1", "c2", "c3", "c4", "c5", "c6", "age18"];
+      const errorEl = document.getElementById("consent-error");
+      const btn = document.querySelector(".jspsych-btn");
+
+      function syncConsentVars() {
+        consentChecks.age_confirmed = !!document.getElementById("age18")?.checked;
+        consentChecks.check_c1 = !!document.getElementById("c1")?.checked;
+        consentChecks.check_c2 = !!document.getElementById("c2")?.checked;
+        consentChecks.check_c3 = !!document.getElementById("c3")?.checked;
+        consentChecks.check_c4 = !!document.getElementById("c4")?.checked;
+        consentChecks.check_c5 = !!document.getElementById("c5")?.checked;
+        consentChecks.check_c6 = !!document.getElementById("c6")?.checked;
+      }
+
+      function allChecked() {
+        syncConsentVars();
+        return ids.every((id) => {
+          const el = document.getElementById(id);
+          return el && el.checked;
+        });
+      }
+
+      ids.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+          el.addEventListener("change", () => {
+            syncConsentVars();
+            errorEl.style.display = "none";
+          });
+        }
+      });
+
+      btn.addEventListener(
+        "click",
+        (e) => {
+          syncConsentVars();
+          if (!allChecked()) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+            errorEl.style.display = "block";
+          }
+        },
+        true
+      );
+
+      syncConsentVars();
+    },
+    on_finish: (data) => {
+      data.age_confirmed = consentChecks.age_confirmed;
+      data.check_c1 = consentChecks.check_c1;
+      data.check_c2 = consentChecks.check_c2;
+      data.check_c3 = consentChecks.check_c3;
+      data.check_c4 = consentChecks.check_c4;
+      data.check_c5 = consentChecks.check_c5;
+      data.check_c6 = consentChecks.check_c6;
+
+      jsPsych.data.addProperties({
+        age_confirmed: consentChecks.age_confirmed,
+        check_c1: consentChecks.check_c1,
+        check_c2: consentChecks.check_c2,
+        check_c3: consentChecks.check_c3,
+        check_c4: consentChecks.check_c4,
+        check_c5: consentChecks.check_c5,
+        check_c6: consentChecks.check_c6
+      });
+    },
+  };
+
+  // -------------------------------
+  // LANGUAGE REQUIREMENTS
+  // -------------------------------
+  let nativeEnglishOK = false;
+
+  var language = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+     <div class="main-text" style="max-width:600px; margin:0 auto; text-align:left;">
+      <p style="text-align:center;"><strong>Language Requirements</strong></p>
+      <p>To participate in this study, you must be a <b>native English speaker.</b></p>
+      <p>If you are NOT a native English speaker, please withdraw your participation and close this window.</p>
+
+      <label style="display:block; margin:10px 0;">
+        <input type="checkbox" id="native_english_check">
+        I am a native English speaker.
+      </label>
+
+      <div id="language_error" style="margin-top:10px; color:#b00020; display:none;">
+        Please confirm to continue.
+      </div>
+     </div>
+    `,
+    choices: ["Continue"],
+
+    on_load: function () {
+      const cb = document.getElementById("native_english_check");
+      const err = document.getElementById("language_error");
+
+      const contBtn =
+        document.querySelector("#jspsych-html-button-response-button-0") ||
+        document.querySelector("button.jspsych-btn") ||
+        document.querySelector("#jspsych-html-button-response-btngroup button");
+
+      if (!cb || !err || !contBtn) return;
+
+      function updateUI() {
+        nativeEnglishOK = cb.checked;
+        contBtn.disabled = !nativeEnglishOK;
+        err.style.display = nativeEnglishOK ? "none" : "block";
+      }
+
+      contBtn.disabled = true;
+      err.style.display = "none";
+
+      cb.addEventListener("change", updateUI);
+      updateUI();
+    },
+
+    on_finish: function (data) {
+      data.native_english_confirmed = nativeEnglishOK;
+      jsPsych.data.addProperties({ native_english_confirmed: nativeEnglishOK });
+    }
+  };
+
+  // -------------------------------
+  // FULLSCREEN
+  // -------------------------------
+  var activeFullscreen = {
+    message: "",
+    button_label: "To start the study, please switch to fullscreen",
+    type: jsPsychFullscreen,
+    fullscreen_mode: true,
+    delay_after: 200,
+  };
+
+  // -------------------------------
+  // TRAITS
+  // -------------------------------
+  const traits = [
+    "Faithful","Loyal","Honest","Greedy","Humble","Selfish","Vain","Emotional",
+    "Fragile","Hypersensitive","Courageous","Vulnerable","Caring","Dramatic",
+    "Empathetic","Happy","Anxious","Depressed","Melancholic","Cheerful",
+    "Silent","Introverted","Sociable","Solitary","Charismatic","Assertive",
+    "Energetic","Confident","Secretive","Well-spoken","Likable","Calm",
+    "Peaceful","Patient","Aggressive","Tranquil","Rude","Nice","Nurturing",
+    "Loving","Gentle","Protective","Tough","Cooperative","Good-natured",
+    "Forgiving","Polite","Ambitious","Stubborn","Rebellious","Sarcastic",
+    "Attentive","Reckless","Diligent","Organized","Responsible",
+    "Immature","Resilient","Tactful","Tidy","Productive","Compulsive",
+    "Artistic","Curious","Innovative","Intelligent","Original","Creative",
+    "Talented","Adventurous","Open-minded","Progressive","Idealistic",
+    "Naive","Beautiful","Muscular","Stylish","Flamboyant","Eccentric",
+    "Privileged","Popular","Oppressed","Honorable","Active","Lazy",
+    "Clean","Healthy","Weak","Athletic","Brave","Dominant","Masculine",
+    "Motherly","Normal","Independent","Funny","Family-oriented","Weird",
+    "Interesting","Philosophical","Outstanding","Grateful",
+    "Individualistic","Optimistic","Romantic","Lonely","Superstitious",
+    "Possessive","Envious"
+  ];
+
+  // -------------------------------
+  // SOCIAL GROUPS
+  // -------------------------------
+  const groups = [
+    "Blacks","Whites","Asians","Latinos","Tanned Whites","Pale Whites",
+    "Light-skinned Blacks","Dark-skinned Blacks","Men","Women",
+    "Transgenders (female to male)","Transgenders (male to female)",
+    "Black Men","Black Women","White Men","White Women",
+    "Poor people","Rich people","Middle-class people","Immigrants",
+    "Prisoners","Elderly people","Adults","Teenagers","Straight People",
+    "Lesbians","Gay men","Lawyers","Athletes","Scientists","Military members",
+    "Doctors","Politicians","Male nurses","Nurses","Female nurses",
+    "Musicians","Actors","Teachers","Students","Influencers","Managers",
+    "Religious people","Atheists","Buddhists","Muslims","Jews","Christians",
+    "Conservatives","Liberals","Fat people","Tall people","Short people",
+    "Thin people","Attractive people","Unattractive people"
+  ];
+
+  // -------------------------------
+  // GROUP CONSTRAINTS
+  // -------------------------------
+  function groupsAreValid(selected) {
+  const s = selected.map(g => g.toLowerCase());
+
+  const raceGenderGroups = ["white men", "white women", "black men", "black women"];
+
+  if (s.includes("nurses") && (s.includes("male nurses") || s.includes("female nurses"))) {
+    return false;
+  }
+
+  if (s.includes("whites") &&
+    raceGenderGroups.some(g => s.includes(g))) {
+    return false;
+  }
+
+  if (s.includes("blacks") &&
+    raceGenderGroups.some(g => s.includes(g))) {
+    return false;
+  }
+
+  if (
+    s.includes("men") &&
+    raceGenderGroups.some(g => s.includes(g))
+  ) {
+    return false;
+  }
+
+  if (
+    s.includes("women") &&
+    raceGenderGroups.some(g => s.includes(g))
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+function sampleGroupsWithConstraint(pool, n, maxTries = 2000) {
+  for (let i = 0; i < maxTries; i++) {
+    const sample = jsPsych.randomization.sampleWithoutReplacement(pool, n);
+    if (groupsAreValid(sample)) return sample;
+  }
+  throw new Error("Could not find valid group sample.");
+}
+
+  // -------------------------------
+  // RANDOM ASSIGNMENT
+  // -------------------------------
+  const selectedTraits = jsPsych.randomization.sampleWithoutReplacement(traits, 20);
+  const selectedGroups = sampleGroupsWithConstraint(groups, 10);
+
+  jsPsych.data.addProperties({ selectedTraits, selectedGroups, sessionId });
+
+  // -------------------------------
+  // ATTENTION CHECK
+  // -------------------------------
+  const attentionCheckGroupIndex = jsPsych.randomization.randomInt(0, selectedGroups.length - 1);
+  const attentionCheckInsertIndex = jsPsych.randomization.randomInt(0, selectedTraits.length);
+
+  jsPsych.data.addProperties({
+    attentionCheckGroupIndex,
+    attentionCheckInsertIndex
+  });
+
+  const attentionCheckQuestion = {
+    prompt: `Specifically for this item, please choose Very much agree.`,
+    labels: [
+      "1<br>Not agree at all",
+      "2","3","4","5","6",
+      "7<br>Very much agree"
+    ],
+    required: true,
+    horizontal: false
+  };
+
+  // -------------------------------
+  // LIKERT SCALE
+  // -------------------------------
+  function makeTraitScale(trait) {
+    const t = trait.toLowerCase();
+    return [
+      `1<br>Not ${t} at all`,
+      "2","3","4","5","6",
+      `7<br>Very much ${t}`
+    ];
+  }
+
+  // -------------------------------
+  // ATTENTION CHECKS LAYOUT HELPERS
+  // -------------------------------
+  function wrapScreen(content, extraClass = "") {
+    return `
+      <div class="screen-wrap ${extraClass}">
+        ${content}
+      </div>
+    `;
+  }
+
+  function makeAttentionCheck({
+    preambleHTML,
+    promptHTML,
+    name,
+    storedName,
+    options,
+    correctAnswer,
+    horizontal = false
+  }) {
+    return {
+      type: jsPsychSurveyMultiChoice,
+      preamble: wrapScreen(preambleHTML, "attention-preamble"),
+      questions: [
+        {
+          prompt: wrapScreen(promptHTML, "attention-prompt"),
+          name,
+          options,
+          required: true,
+          horizontal
+        }
+      ],
+      button_label: "Continue",
+      on_finish: function (data) {
+        const response = data.response?.[name] ?? null;
+        const result = (response === correctAnswer) ? "CORRECT" : "FALSE";
+
+        data[storedName] = response;
+        data[`${storedName}_result`] = result;
+
+        jsPsych.data.addProperties({
+          [storedName]: response,
+          [`${storedName}_result`]: result
+        });
+      }
+    };
+  }
+
+  // -------------------------------
+  // ATTENTION CHECKS
+  // -------------------------------
+  var attentionCheck1 = makeAttentionCheck({
+    preambleHTML: `
+    <div style="height: 3.5rem;"></div>
+      <p>
+        In studies like ours, there is sometimes a tendency to skim the reading sections without concentration and answer the questions blindly and randomly just to finish the experiment quickly. 
+        These random answers harm the results of the studies. 
+        Therefore, it is very important to maintain attention and high concentration when reading the entire passage and all the questions. 
+        To ensure data quality, we will include several attention check questions throughout the study. If you fail at least two of the attention checks, you will not be paid. Below is the first attention check. Please make sure to read it carefully.
+      </p>
+
+      <p>
+        To show that you have read the question carefully, and regardless of your personal opinion, we will ask you to choose the Tik-Tok answer in the following question:
+      </p>
+    `,
+    promptHTML: `
+      When an important event occurs or is about to occur, there is a tendency in humans to try and obtain information about the development of the event. In such a situation, what would be your primary source of information?
+    `,
+    name: "attention_check1",
+    storedName: "attentionCheck1",
+    options: ["Radio","Instagram","Newspapers","Facebook","Tik-Tok","Youtube","Twitter","T.V.","Other"],
+    correctAnswer: "Tik-Tok",
+    horizontal: false
+  });
+var attentionCheck3 = {
+  type: jsPsychSurveyLikert,
+  preamble: wrapScreen(`
+    <p>To ensure that you are paying full attention to the study, please select 5 for your answer.</p>
+  `, "attention-preamble"),
+  questions: [
+    {
+      prompt: wrapScreen(`
+        Please select your answer:
+      `, "attention-prompt"),
+      labels: ["1", "2", "3", "4", "5", "6", "7"],
+      required: true,
+      horizontal: true
+    }
+  ],
+  button_label: "Continue",
+  on_finish: function (data) {
+    const raw = data.response?.Q0;
+    const response = raw !== undefined && raw !== null ? String(Number(raw) + 1) : null;
+    const result = (response === "5") ? "CORRECT" : "FALSE";
+
+    data.attentionCheck3 = response;
+    data.attentionCheck3_result = result;
+
+    jsPsych.data.addProperties({
+      attentionCheck3: response,
+      attentionCheck3_result: result
+    });
+  }
+};
+  // -------------------------------
+  // INSTRUCTIONS
+  // -------------------------------
+  const instruction1 = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+      <div class="main-text">
+        <h2>Study on Impressions of Social Groups</h2>
+        <p>
+          Psychological research has shown that people often form detailed impressions of others, based on very limited information.
+          This study aims to collect ratings of personality traits and other characteristics for various social groups.
+          Specifically, we aim to know how people generally perceive many social groups <strong>on average, across many personality traits and other characteristics.</strong>
+        </p>
+      </div>
+    `,
+    choices: ["Continue"]
+  };
+
+  const instruction2 = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+      <div class="main-text">
+        <h2>Study on Impressions of Social Groups</h2>
+
+        <p>
+          You will rate <strong>how likely members of a given social group are to possess personality traits</strong>
+          (such as kindness, aggressiveness, cheerfulness), <strong>and other characteristics</strong>
+          (such as stylishness, intelligence, privilege).
+          Note that the traits/characteristics you receive may differ from these examples, as each participant rates a different set of traits/characteristics
+          as well as a different set of social groups.
+        </p>
+
+        <p>
+          We are aware that individual members within any group differ. That is, individuals within a group can be very different.
+          However, this study focuses on general impressions of the group as a whole.
+          Hence, you will be asked to report your impression of the <strong>average member</strong> of each social group.
+        </p>
+      </div>
+    `,
+    choices: ["Continue"]
+  };
+
+  const instruction3 = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+      <div class="main-text">
+        <h2>Study on Impressions of Social Groups</h2>
+
+        <p>Your specific task is to report several judgments on <strong>10 social groups.</strong>
+           You will evaluate each social group on <strong>20 personality traits/characteristics.</strong></p>
+
+        <p>
+          You will complete all 20 trait/characteristic ratings for one social group before moving on to the next.
+          The social group you are currently asked to evaluate will be displayed at the top of the screen.
+        </p>
+
+        <p><strong>
+          We are not interested in your tact, politeness, or other factors that are usually important in
+          everyday life. It is extremely important that you answer as honestly and as spontaneously as possible.</strong>
+        </p>
+
+        <p>
+          <strong>REMEMBER :</strong> We realize that individuals within any social group are unique. However, for this task, we ask you to think of <strong>an average member</strong> of each group and report how much this average group member would possess each trait/characteristic.
+        </p>
+      </div>
+    `,
+    choices: ["Continue"]
+  };
+
+  const postTaskInstruction = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+      <div class="main-text">
+        <h2>Demographics & Study Feedback</h2>
+        <p>
+          Next, we will ask you a few short demographic questions about yourself (for example, age and gender).
+        </p>
+        <p>We will also ask you to report any issues you experienced and share any comments you may have about the experiment.</p>
+        <p>
+          Your responses will remain completely anonymous and will only
+          be used for research purposes.
+        </p>
+      </div>
+    `,
+    choices: ["Continue"]
+  };
+
+  // -------------------------------
+  // GROUP TRIALS
+  // -------------------------------
+  const groupTrialsTimeline = selectedGroups.map((group, gIndex) => {
+
+    const traitQuestions = selectedTraits.map(trait => ({
+      prompt: `How <strong>${trait.toLowerCase()}</strong> are ${group}?`,
+      labels: makeTraitScale(trait),
+      required: true,
+      horizontal: false
+    }));
+
+    let questionsForThisGroup = traitQuestions;
+    let hasAttentionCheck = false;
+    let attentionCheckQuestionIndex = null;
+
+    if (gIndex === attentionCheckGroupIndex) {
+      questionsForThisGroup = [...traitQuestions];
+      questionsForThisGroup.splice(attentionCheckInsertIndex, 0, attentionCheckQuestion);
+      hasAttentionCheck = true;
+      attentionCheckQuestionIndex = attentionCheckInsertIndex;
+    }
+
+    return {
+      timeline: [{
+        type: jsPsychSurveyLikert,
+        preamble: `<div class="main-text"><h2 class="group-title">${group}</h2><p>Please rate the social group mentioned above on the following <traits>
+        <characteristics>
+          </characteristics>:</p></div>`,
+        questions: questionsForThisGroup,
+        randomize_question_order: false,
+        data: { task: "group_trait_ratings", group: group, has_attention_check: hasAttentionCheck, attention_check_question_index: attentionCheckQuestionIndex },
+
+        on_load: () => {
+          enableLikertNumpadShortcuts();
+        },
+
+        on_finish: function(data) {
+          disableLikertNumpadShortcuts();
+
+          const resp = data.response;
+
+          if (!resp || typeof resp !== "object") {
+            console.warn("No response object found on this trial. data.response =", resp);
+            return;
+          }
+
+          if (hasAttentionCheck) {
+            const acKey = `Q${attentionCheckQuestionIndex}`;
+            const acRaw = Number(resp[acKey]);
+            const acHuman = acRaw + 1;
+
+            data.attentionCheck2 = acHuman;
+            data.attentionCheck2_result = (acHuman === 7) ? "CORRECT" : "FALSE";
+
+            jsPsych.data.addProperties({
+              attentionCheck2: acHuman,
+              attentionCheck2_result: (acHuman === 7) ? "CORRECT" : "FALSE"
+            });
+          }
+
+          selectedTraits.forEach((trait, i) => {
+            const qIndex = (hasAttentionCheck && i >= attentionCheckInsertIndex) ? i + 1 : i;
+            const key = `Q${qIndex}`;
+            const raw = Number(resp[key]);
+            data[`trait_${trait}`] = raw + 1;
+          });
+        }
+      }]
+    };
+  });
+
+  // -------------------------------
+  // SRSI
+  // -------------------------------
+  const SRSI_trial = {
+    type: jsPsychSurveyMultiChoice,
+    preamble: `
+      <div class="main-text">
+        <p>
+          It is vital to our study that we only include data that accurately reflect participants’ genuine responses.
+          Otherwise, years of effort—from the researchers and from other participants—could be compromised.
+        </p>
+        <p>
+          You will receive credit for this study no matter what. Please answer the question below as honestly as possible.
+        </p>
+      </div>
+    `,
+    questions: [
+      {
+        prompt: `<div class="main-text"><p><strong>In your honest opinion, should we use your data in our analysis?</strong></p></div>`,
+        name: "SRSI",
+        options: ["Yes", "No"],
+        required: true
+      }
+    ],
+    button_label: "Continue",
+    on_finish: function(data) {
+      const resp = data.response;
+      const val = (resp && typeof resp === "object") ? (resp.SRSI ?? null) : null;
+
+      SRSI = val;
+      data.SRSI = SRSI;
+      jsPsych.data.addProperties({ SRSI: SRSI });
+    }
+  };
+
+  // -------------------------------
+  // DEMOGRAPHICS
+  // -------------------------------
+  var age = {
+    timeline: [{
+      type: jsPsychSurveyText,
+      questions: [{ prompt: "What is your age?", rows: 1, columns: 20, required: true }],
+      button_label: "Continue",
+    }],
+    loop_function: function (data) {
+      const resp = data.values()[0].response;
+      const val = (resp && typeof resp === "object") ? (resp.Q0 ?? "") : "";
+      if (String(val).trim() === "") {
+        alert("Please answer the question");
+        return true;
+      }
+      return false;
+    },
+    on_finish: function (data) {
+      const resp = data.response;
+      jsPsych.data.addProperties({
+        age: (resp && typeof resp === "object") ? resp.Q0 : null,
+      });
+    },
+  };
+
+  // -------------------------------
+  // GENDER
+  // -------------------------------
+  let genderChoice = null;
+  let genderOtherText = "";
+
+  var gender = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+      <div style="text-align:left; max-width:600px; margin:0 auto;">
+        <p><strong>Please indicate your gender:</strong></p>
+
+        <label style="display:block; margin:6px 0;">
+          <input type="radio" name="gender_radio" value="Male">
+          Male
+        </label>
+
+        <label style="display:block; margin:6px 0;">
+          <input type="radio" name="gender_radio" value="Female">
+          Female
+        </label>
+
+        <label style="display:block; margin:6px 0;">
+          <input type="radio" name="gender_radio" value="Other">
+          Other (please specify)
+        </label>
+
+        <div id="other_box" style="margin-top:8px; margin-left:22px; display:none;">
+          <input id="gender_other_input" type="text" style="width:420px; max-width:95%;" />
+        </div>
+
+        <div id="gender_error" style="margin-top:10px; color:#b00020; display:none;">
+          Please specify.
+        </div>
+      </div>
+    `,
+    choices: ["Continue"],
+
+    on_load: function () {
+      genderChoice = null;
+      genderOtherText = "";
+
+      const otherBox = document.getElementById("other_box");
+      const otherInput = document.getElementById("gender_other_input");
+      const err = document.getElementById("gender_error");
+
+      const contBtn =
+        document.querySelector("#jspsych-html-button-response-button-0") ||
+        document.querySelector("button.jspsych-btn") ||
+        document.querySelector("#jspsych-html-button-response-btngroup button");
+
+      if (!contBtn || !otherBox || !otherInput || !err) return;
+
+      function getChoice() {
+        const sel = document.querySelector('input[name="gender_radio"]:checked');
+        return sel ? sel.value : null;
+      }
+
+      function isValid() {
+        if (!genderChoice) return false;
+        if (genderChoice === "Other") return String(genderOtherText).trim() !== "";
+        return true;
+      }
+
+      function updateUI() {
+        genderChoice = getChoice();
+        genderOtherText = String(otherInput.value || "");
+
+        if (genderChoice === "Other") {
+          otherBox.style.display = "block";
+        } else {
+          otherBox.style.display = "none";
+          err.style.display = "none";
+        }
+
+        contBtn.disabled = !isValid();
+
+        if (genderChoice === "Other") otherInput.focus();
+      }
+
+      contBtn.disabled = true;
+      err.style.display = "none";
+
+      document.querySelectorAll('input[name="gender_radio"]').forEach(r => {
+        r.addEventListener("change", updateUI);
+      });
+
+      otherInput.addEventListener("input", () => {
+        genderOtherText = String(otherInput.value || "");
+        if (genderChoice === "Other" && String(genderOtherText).trim() === "") {
+          err.style.display = "block";
+        } else {
+          err.style.display = "none";
+        }
+        contBtn.disabled = !isValid();
+      });
+
+      updateUI();
+    },
+
+    on_finish: function (data) {
+      const otherClean = String(genderOtherText || "").trim();
+      const finalGender =
+        genderChoice === "Other" ? (otherClean === "" ? null : otherClean) : genderChoice;
+
+      data.gender_choice = genderChoice;
+      data.gender_other_text = otherClean === "" ? null : otherClean;
+      data.gender = finalGender;
+
+      jsPsych.data.addProperties({
+        gender_choice: genderChoice,
+        gender_other_text: otherClean === "" ? null : otherClean,
+        gender: finalGender
+      });
+    }
+  };
+
+  // -------------------------------
+  // ETHNICITY
+  // -------------------------------
+let ethnicityChoice = null;
+let ethnicityMixedText = "";
+let ethnicityOtherText = "";
+
+var Ethnicity = {
+  type: jsPsychHtmlButtonResponse,
+  stimulus: `
+    <div style="text-align:left; max-width:600px; margin:0 auto;">
+      <p><strong>What is your ethnicity?</strong></p>
+
+      <label style="display:block; margin:6px 0;">
+        <input type="radio" name="ethnicity_radio" value="White">
+        White
+      </label>
+
+      <label style="display:block; margin:6px 0;">
+        <input type="radio" name="ethnicity_radio" value="Black">
+        Black
+      </label>
+
+      <label style="display:block; margin:6px 0;">
+        <input type="radio" name="ethnicity_radio" value="Asian">
+        Asian
+      </label>
+
+      <label style="display:block; margin:6px 0;">
+        <input type="radio" name="ethnicity_radio" value="Mixed">
+        Mixed
+      </label>
+
+      <div id="ethnicity_mixed_box" style="margin-top:8px; margin-left:22px; display:none;">
+        <input id="ethnicity_mixed_input" type="text" style="width:420px; max-width:95%;" />
+      </div>
+
+      <label style="display:block; margin:6px 0;">
+        <input type="radio" name="ethnicity_radio" value="Other">
+        Other
+      </label>
+
+      <div id="ethnicity_other_box" style="margin-top:8px; margin-left:22px; display:none;">
+        <input id="ethnicity_other_input" type="text" style="width:420px; max-width:95%;" />
+      </div>
+
+      <div id="ethnicity_error" style="margin-top:10px; color:#b00020; display:none;">
+        Please answer this question. If you choose Mixed or Other, please specify.
+      </div>
+    </div>
+  `,
+  choices: ["Continue"],
+
+  on_load: function () {
+    ethnicityChoice = null;
+    ethnicityMixedText = "";
+    ethnicityOtherText = "";
+
+    const mixedBox = document.getElementById("ethnicity_mixed_box");
+    const otherBox = document.getElementById("ethnicity_other_box");
+    const mixedInput = document.getElementById("ethnicity_mixed_input");
+    const otherInput = document.getElementById("ethnicity_other_input");
+    const err = document.getElementById("ethnicity_error");
+
+    const contBtn =
+      document.querySelector("#jspsych-html-button-response-button-0") ||
+      document.querySelector("button.jspsych-btn") ||
+      document.querySelector("#jspsych-html-button-response-btngroup button");
+
+    if (!contBtn || !mixedBox || !otherBox || !mixedInput || !otherInput || !err) return;
+
+    function getChoice() {
+      const sel = document.querySelector('input[name="ethnicity_radio"]:checked');
+      return sel ? sel.value : null;
+    }
+
+    function isValid() {
+      if (!ethnicityChoice) return false;
+      if (ethnicityChoice === "Mixed") return String(ethnicityMixedText).trim() !== "";
+      if (ethnicityChoice === "Other") return String(ethnicityOtherText).trim() !== "";
+      return true;
+    }
+
+    function updateUI() {
+      ethnicityChoice = getChoice();
+      ethnicityMixedText = String(mixedInput.value || "");
+      ethnicityOtherText = String(otherInput.value || "");
+
+      mixedBox.style.display = ethnicityChoice === "Mixed" ? "block" : "none";
+      otherBox.style.display = ethnicityChoice === "Other" ? "block" : "none";
+
+      err.style.display = "none";
+    }
+
+    document.querySelectorAll('input[name="ethnicity_radio"]').forEach(r => {
+      r.addEventListener("change", updateUI);
+    });
+
+    mixedInput.addEventListener("input", () => {
+      ethnicityMixedText = String(mixedInput.value || "");
+      err.style.display = "none";
+    });
+
+    otherInput.addEventListener("input", () => {
+      ethnicityOtherText = String(otherInput.value || "");
+      err.style.display = "none";
+    });
+
+    contBtn.addEventListener("click", function (e) {
+      updateUI();
+
+      if (!ethnicityChoice) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        err.style.display = "block";
+        return;
+      }
+
+      if (ethnicityChoice === "Mixed" && String(ethnicityMixedText).trim() === "") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        err.style.display = "block";
+        mixedInput.focus();
+        return;
+      }
+
+      if (ethnicityChoice === "Other" && String(ethnicityOtherText).trim() === "") {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        err.style.display = "block";
+        otherInput.focus();
+        return;
+      }
+    }, true);
+
+    updateUI();
+  },
+
+  on_finish: function (data) {
+    const mixedClean = String(ethnicityMixedText || "").trim();
+    const otherClean = String(ethnicityOtherText || "").trim();
+
+    let finalEthnicity = ethnicityChoice;
+    if (ethnicityChoice === "Mixed") finalEthnicity = mixedClean === "" ? null : mixedClean;
+    if (ethnicityChoice === "Other") finalEthnicity = otherClean === "" ? null : otherClean;
+
+    data.ethnicity_choice = ethnicityChoice;
+    data.ethnicity_mixed_specify = mixedClean === "" ? null : mixedClean;
+    data.ethnicity_other_specify = otherClean === "" ? null : otherClean;
+    data.ethnicity = finalEthnicity;
+
+    jsPsych.data.addProperties({
+      ethnicity_choice: ethnicityChoice,
+      ethnicity_mixed_specify: mixedClean === "" ? null : mixedClean,
+      ethnicity_other_specify: otherClean === "" ? null : otherClean,
+      ethnicity: finalEthnicity
+    });
+  }
+};
+
+  // -------------------------------
+  // POLITICAL AFFILIATION
+  // -------------------------------
+  let politicalChoice = null;
+  let politicalOtherText = "";
+
+  var politicalAffiliation = {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `
+      <div style="text-align:left; max-width:600px; margin:0 auto;">
+        <p><strong>Which of the following best represents your political affiliation?</strong></p>
+
+        <label style="display:block; margin:6px 0;">
+          <input type="radio" name="political_radio" value="Democrat">
+          Democrat
+        </label>
+
+        <label style="display:block; margin:6px 0;">
+          <input type="radio" name="political_radio" value="Republican">
+          Republican
+        </label>
+
+        <label style="display:block; margin:6px 0;">
+          <input type="radio" name="political_radio" value="Independent">
+          Independent
+        </label>
+
+        <label style="display:block; margin:6px 0;">
+          <input type="radio" name="political_radio" value="Other">
+          Other (please specify)
+        </label>
+
+        <div id="political_other_box" style="margin-top:8px; margin-left:22px; display:none;">
+          <input id="political_other_input" type="text" style="width:420px; max-width:95%;" />
+        </div>
+
+        <div id="political_error" style="margin-top:10px; color:#b00020; display:none;">
+          Please specify.
+        </div>
+      </div>
+    `,
+    choices: ["Continue"],
+
+    on_load: function () {
+      politicalChoice = null;
+      politicalOtherText = "";
+
+      const otherBox = document.getElementById("political_other_box");
+      const otherInput = document.getElementById("political_other_input");
+      const err = document.getElementById("political_error");
+
+      const contBtn =
+        document.querySelector("#jspsych-html-button-response-button-0") ||
+        document.querySelector("button.jspsych-btn") ||
+        document.querySelector("#jspsych-html-button-response-btngroup button");
+
+      if (!contBtn || !otherBox || !otherInput || !err) return;
+
+      function getChoice() {
+        const sel = document.querySelector('input[name="political_radio"]:checked');
+        return sel ? sel.value : null;
+      }
+
+      function isValid() {
+        if (!politicalChoice) return false;
+        if (politicalChoice === "Other") return String(politicalOtherText).trim() !== "";
+        return true;
+      }
+
+      function updateUI() {
+        politicalChoice = getChoice();
+        politicalOtherText = String(otherInput.value || "");
+
+        if (politicalChoice === "Other") {
+          otherBox.style.display = "block";
+        } else {
+          otherBox.style.display = "none";
+          err.style.display = "none";
+        }
+
+        contBtn.disabled = !isValid();
+
+        if (politicalChoice === "Other") otherInput.focus();
+      }
+
+      contBtn.disabled = true;
+      err.style.display = "none";
+
+      document.querySelectorAll('input[name="political_radio"]').forEach(r => {
+        r.addEventListener("change", updateUI);
+      });
+
+      otherInput.addEventListener("input", () => {
+        politicalOtherText = String(otherInput.value || "");
+        if (politicalChoice === "Other" && String(politicalOtherText).trim() === "") {
+          err.style.display = "block";
+        } else {
+          err.style.display = "none";
+        }
+        contBtn.disabled = !isValid();
+      });
+
+      updateUI();
+    },
+
+    on_finish: function (data) {
+      const otherClean = String(politicalOtherText || "").trim();
+      const finalAffiliation =
+        politicalChoice === "Other" ? (otherClean === "" ? null : otherClean) : politicalChoice;
+
+      data.political_choice = politicalChoice;
+      data.political_other_text = otherClean === "" ? null : otherClean;
+      data.political_affiliation = finalAffiliation;
+
+      jsPsych.data.addProperties({
+        political_choice: politicalChoice,
+        political_other_text: otherClean === "" ? null : otherClean,
+        political_affiliation: finalAffiliation
+      });
+    }
+  };
+
+  // -------------------------------
+  // LOCATION
+  // -------------------------------
+  let locationChoice = null;
+
+var location_residence = {
+  type: jsPsychHtmlButtonResponse,
+  stimulus: `
+    <div style="text-align:left; max-width:600px; margin:0 auto;">
+      <p><strong>Please indicate your current U.S. area of primary residence:</strong></p>
+
+      <label style="display:block; margin:6px 0;">
+        <input type="radio" name="location_radio" value="Midwest">
+        Midwest
+      </label>
+
+      <label style="display:block; margin:6px 0;">
+        <input type="radio" name="location_radio" value="Northeast">
+        Northeast
+      </label>
+
+      <label style="display:block; margin:6px 0;">
+        <input type="radio" name="location_radio" value="South">
+        South
+      </label>
+
+      <label style="display:block; margin:6px 0;">
+        <input type="radio" name="location_radio" value="West">
+        West
+      </label>
+
+      <div id="location_error" style="margin-top:10px; color:#b00020; display:none;">
+        Please answer this question.
+      </div>
+    </div>
+  `,
+  choices: ["Continue"],
+
+  on_load: function () {
+    locationChoice = null;
+
+    const err = document.getElementById("location_error");
+    const contBtn =
+      document.querySelector("#jspsych-html-button-response-button-0") ||
+      document.querySelector("button.jspsych-btn") ||
+      document.querySelector("#jspsych-html-button-response-btngroup button");
+
+    if (!contBtn || !err) return;
+
+    function getChoice() {
+      const sel = document.querySelector('input[name="location_radio"]:checked');
+      return sel ? sel.value : null;
+    }
+
+    function isValid() {
+      return !!locationChoice;
+    }
+
+    function updateUI() {
+      locationChoice = getChoice();
+      contBtn.disabled = !isValid();
+      err.style.display = "none";
+    }
+
+    contBtn.disabled = true;
+    err.style.display = "none";
+
+    document.querySelectorAll('input[name="location_radio"]').forEach(r => {
+      r.addEventListener("change", updateUI);
+    });
+
+    updateUI();
+  },
+
+  on_finish: function (data) {
+    data.location = locationChoice;
+
+    jsPsych.data.addProperties({
+      location: locationChoice
+    });
+  }
+};
+
+
+
+  var Prolific_reported = {
+    timeline: [{
+      type: jsPsychSurveyText,
+      questions: [{ prompt: 'Please enter your Prolific ID in the box below. If you do not indicate your Prolific ID, you cannot be paid.', rows: 3, columns: 60, required: true }],
+      button_label: "Continue",
+    }],
+    loop_function: function (data) {
+      const resp = data.values()[0].response;
+      const val = (resp && typeof resp === "object") ? (resp.Q0 ?? "") : "";
+      if (String(val).trim() === "") {
+        alert("Please answer the question");
+        return true;
+      }
+      return false;
+    },
+    on_finish: function (data) {
+      const resp = data.response;
+      jsPsych.data.addProperties({
+        Prolific_reported: (resp && typeof resp === "object") ? resp.Q0 : null,
+      });
+    },
+  };
+
+  // -------------------------------
+  // ISSUES PAGE + COMMENTS
+  // -------------------------------
+  var issues = {
+    timeline: [{
+      type: jsPsychSurveyText,
+      questions: [{
+        prompt: `
+          <div class="main-text">
+            <p><strong>Did you encounter any issues during the experiment?</strong></p>
+            <p>Please report any issues, including any technical errors. If you did not experience any issues, please write ‘No issue’ in the box below.</p>
+          </div>
+        `,
+        rows: 8,
+        columns: 80,
+        required: true
+      }],
+      button_label: "Continue",
+    }],
+    loop_function: function (data) {
+      const resp = data.values()[0].response;
+      const val = (resp && typeof resp === "object") ? (resp.Q0 ?? "") : "";
+      if (String(val).trim() === "") {
+        alert("Please answer the question (write 'No issue' if none).");
+        return true;
+      }
+      return false;
+    },
+    on_finish: function (data) {
+      const resp = data.response;
+      jsPsych.data.addProperties({
+        issues_reported: (resp && typeof resp === "object") ? resp.Q0 : null,
+      });
+    },
+  };
+
+  var comments = {
+    timeline: [{
+      type: jsPsychSurveyText,
+      questions: [{
+        prompt: '<div class="main-text"><strong>Do you have other comments regarding this study? [Optional]</strong>',
+        rows: 8,
+        columns: 80
+      }],
+      button_label: "Continue",
+    }],
+    on_finish: function (data) {
+      const resp = data.response;
+      jsPsych.data.addProperties({
+        Comment: (resp && typeof resp === "object") ? (resp.Q0 ?? "") : "",
+      });
+    },
+  };
+
+  // -------------------------------
+  // FINAL SAVE BEFORE DEBRIEF
+  // -------------------------------
+  const finalSaveTrial = {
+    type: jsPsychCallFunction,
+    async: true,
+    func: async function(done) {
+      try {
+        await saveResultsToRealtimeDatabase(jsPsych);
+        done();
+      } catch (err) {
+        console.error("Realtime Database save failed:", err);
+        done();
+      }
+    }
+  };
+
+  // -------------------------------
+  // DEBRIEF PAGE
+  // -------------------------------
+  const debrief = {
+    type: jsPsychHtmlKeyboardResponse,
+    choices: "NO_KEYS",
+    stimulus: `
+      <div class="main-text">
+        <h2>End of Study</h2>
+
+        <p>Thank you for participating in this online experiment!</p>
+
+        <p>
+          Below you will find an overview of what we were trying to investigate in this study.
+          If you are not interested in this, you can scroll down to the last paragraph and click
+          the link provided to indicate that you have participated in the study.
+        </p>
+
+        <p>
+          Our goal is to gather impressions for each social group to study stereotypes towards social groups.
+          We are interested in understanding the general impressions people hold about how various groups are
+          perceived on a wide range of personality characteristics and other features. By collecting ratings from
+          many people, we aim to understand how social groups are perceived on average.
+        </p>
+
+        <p>
+          We would like to emphasize that there are no correct responses in this study: we were looking at people’s
+          honest responses. Again, your responses will be anonymous and will be analyzed as part of a group of responses.
+        </p>
+
+        <p>
+          We hope this explanation is clear. If you want additional information, if you have any questions, or if you would
+          like to withdraw consent and have your data excluded, do not hesitate to contact us via Prolific Academic.
+          If you are interested, you can also ask for the results of this experiment. However, note that it could take
+          several weeks to gather all the data and analyze them.
+        </p>
+
+        <hr>
+
+        <p><strong>Please ensure that you have clicked the Prolific link below before closing the experiment.</strong></p>
+
+        <p style="text-align:center;">
+          <a id="prolific-link"
+             href="https://app.prolific.com/submissions/complete?cc=CG1MJ1SW"
+             style="font-size: 16px;"
+             rel="noopener noreferrer">
+            https://app.prolific.com/submissions/complete?cc=CG1MJ1SW
+          </a>
+        </p>
+
+        <p style="text-align:center; margin-top: 16px;">
+          Or you can copy this code on Prolific to validate your participation: <strong style="font-size: 20px;">CG1MJ1SW</strong>
+        </p>
+
+        <p id="redirect-msg" style="display:none; text-align:center; margin-top: 16px;">
+          Redirecting to Prolific...
+        </p>
+      </div>
+    `,
+    on_load: () => {
+      const link = document.getElementById("prolific-link");
+      const msg = document.getElementById("redirect-msg");
+      if (!link) return;
+
+      link.addEventListener("click", async (e) => {
+        e.preventDefault();
+        msg.style.display = "block";
+
+        try {
+          if (!hasSavedToRTDB) {
+            await saveResultsToRealtimeDatabase(jsPsych);
+          }
+        } catch (err) {
+          console.warn("Realtime Database save (pre-redirect) failed:", err);
+        }
+
+        const redirect = () => {
+          window.location.href = "https://app.prolific.com/submissions/complete?cc=CG1MJ1SW";
+        };
+
+        if (document.fullscreenElement) {
+          document.exitFullscreen().then(redirect).catch(() => redirect());
+        } else {
+          redirect();
+        }
+      });
+    },
+  };
+
+  // -------------------------------
+  // RUN EXPERIMENT
+  // -------------------------------
+  jsPsych.run([
+    consent,
+    language,
+    activeFullscreen,
+    Prolific_reported,
+    attentionCheck1,
+    instruction1,
+    instruction2,
+    instruction3,
+    ...groupTrialsTimeline,
+    attentionCheck3,
+    postTaskInstruction,
+    age,
+    gender,
+    Ethnicity,
+    politicalAffiliation,
+    location_residence,
+    SRSI_trial,
+    issues,
+    comments,
+    finalSaveTrial,
+    debrief,
+  ]);
+</script>
+</html>
